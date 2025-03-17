@@ -1,0 +1,27 @@
+<?xml version='1.0' encoding='utf-8'?>
+<variables>
+	<values>
+		<input_excel>Sheet1.xlsx</input_excel>
+		<input_sheet_name>Sheet1</input_sheet_name>
+		<AntiCaptchaKey>5a65f5b638c3273fa6e0099574796e56</AntiCaptchaKey>
+		<imagey>517</imagey>
+		<imageyy>594</imageyy>
+		<imagex>345</imagex>
+		<imagexx>497</imagexx>
+		<row>1</row>
+		<email>kshehaly@gmail.com</email>
+		<password />
+		<ToEmail>kshehaly@gmail.com</ToEmail>
+		<Body>An unknown error has been encountered in the automation script Please check the command line for more details. Insurance ID:  </Body>
+		<smtpserver>smtp.gmail.com</smtpserver>
+		<port>465</port>
+		<output_excel>output.csv</output_excel>
+		<output_sheet_name>output</output_sheet_name>
+		<min_n_threads>20</min_n_threads>
+		<batch_size>10</batch_size>
+		<id_col>B</id_col>
+		<input_column_name>SSN</input_column_name>
+		<project>Khobar Project</project>
+
+	</values>
+</variables>

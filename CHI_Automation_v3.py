@@ -1,0 +1,407 @@
+# Import data
+import sys
+import numpy as np
+from selenium import webdriver
+from selenium.webdriver.chrome.options import Options
+from selenium.common.exceptions import NoSuchElementException
+import cv2
+from anticaptchaofficial.imagecaptcha import *
+from xml.etree import ElementTree
+import time
+import random
+import os
+import pandas as pd
+import threading
+import shutil
+import signal
+from helperFiles.helpers import id_alphabet_to_num
+import easyocr
+from selenium.webdriver.common.by import By
+
+# Close dataframe assignation warnings.
+pd.options.mode.chained_assignment = None  # default='warn'
+
+# Read configurations
+dom = ElementTree.parse('Values.xml')
+config_data = dom.getroot()
+
+input_excel = config_data[0][0].text
+input_sheet_name = config_data[0][1].text
+
+output_excel = config_data[0][14].text
+output_sheet_name = config_data[0][15].text
+
+max_n_threads = int(config_data[0][16].text)  # Maximum number of threads
+batch_size = int(
+    config_data[0][17].text)  # minimum here to accommodate the case of having number of IDs less than input batch size
+
+id_col = id_alphabet_to_num(config_data[0][18].text)
+
+# Captcha file generation setting
+captcha_generation = False
+# df_duplicate_check = []
+captcha_err_cnt_thres = 30  # Threshold to kill script if captcha failed.
+
+# OCR reader setup.
+reader = easyocr.Reader(['en'])
+
+# Captcha solving function Anti-Captcha.
+# Input: screenshot name
+# Output: Captcha text + Error code
+def captcha_anti_captcha(l_screenshot):
+    # send Captcha on API to get it solved
+    solver = imagecaptcha()
+    solver.set_verbose(1)
+    solver.set_key(config_data[0][2].text)
+    l_captcha_text = solver.solve_and_return_solution("temp/" + l_screenshot + ".jpeg")
+    return l_captcha_text, solver.error_code
+
+# Captcha solving function Anti-Captcha.
+# Input: screenshot name
+# Output: Captcha text + Error code
+def captcha_ai(l_screenshot):
+    # send Captcha on API to get it solved
+    
+    l_captcha_text = reader.readtext("temp/" + l_screenshot + ".jpeg",
+                                      detail=0)[0]
+    
+    error_code = 'NONE'
+
+    # Handle the case when the list is empty
+    # For example, assign a default value or raise an error
+
+
+    return l_captcha_text, error_code
+
+##########################
+# Description: The target of this function is to load the raw excel sheet and then clean up the data via removing
+# duplicates, insurance numbers not starting with 1 or 2, empty cells, insurance numbers that are not 10 digits. The
+# output is a csv file that contains the cleaned up data. An addition column "Pass" is added to indicate whether an
+# insurance number has been processed or not. Output is CSV due to the time gain.
+# Inputs:
+# Outputs:
+# - l_full_df: full cleaned up dataframe of all numbers.
+# To do:
+# - Make sure that all the cells in the raw data are all empty but the insurance numbers.
+# - error handling in terms of no raw excel sheet.
+# - error handling if the insurance column is all empty.
+##########################
+def prepare_data(l_input_excel, l_input_sheet_name, l_output_excel, l_output_sheet_name):
+    # Read from excel via pandas dataframe.
+    l_full_df = pd.read_excel(l_input_excel, sheet_name=l_input_sheet_name)
+    # Get name of ID column
+    l_id_col_name = list(l_full_df.columns)[int(id_col)]
+    # Drop NAN IDs
+    l_full_df = l_full_df.dropna(subset=[l_id_col_name])
+    l_full_df = l_full_df.reset_index(drop=True)
+    # Convert ID column to int to remove the decimal places
+    #l_full_df[l_id_col_name] = l_full_df[l_id_col_name].astype('int')
+    # Convert ID column back to string
+    l_full_df[l_id_col_name] = l_full_df[l_id_col_name]
+    l_full_df = l_full_df.assign(Insurance_Company='', Medical_network='', Identity_Number='', Policy_Number='',
+                                 Class='', Gender='', Deductiblerate='', MaxLimit='', Upload_Date='',
+                                 Insurance_Expire_Date='', Beneficiary_Type='', Beneficiary_Number='',
+                                 Invalid_Insurance_Number='', Pass='')
+    # Pass will be used later on to identify whether there is
+    # something that is not run or not.
+
+    l_full_df["Pass"] = np.zeros(len(l_full_df)).astype(int)
+    # Create a new cleaned up excel sheet. Takes 2.79 seconds !!! use csv instead and then convert to excel later on.
+    l_full_df = l_full_df.reset_index(drop=True)
+    l_full_df.to_csv(l_output_excel, index=False, encoding='utf-8-sig')
+    return l_full_df
+
+# Check whether we have invalid IDs or not. An ID is considered to be invalid if it has a length less than 10 or does
+# not start with 1 or 2
+def is_valid_id(l_id):
+    if len(l_id) != 10:
+        return False
+    if (l_id[0] != '1') and (l_id[0] != '2'):
+        return False
+    return True
+
+def specific_string(length):
+    sample_string = 'pqrstuvwxy'  # define the specific string
+    # define the condition for random string
+    result = ''.join((random.choice(sample_string)) for x in range(length))
+    # print(" Randomly generated string is: ", result)
+    return result
+
+# Note: driver.set_window_size(1100, 800) is placed once at idx 0. Will it cause any issues?
+# l_idx: Idx to be run by the batch
+def process_batch(l_idx):
+    # insurance_ID = str(1003227657)  # >> available
+    # '1028578381' >> N/A
+    # Loop over all element
+    failure_reason = 'N/A'
+
+    for i in range(len(l_idx)):
+        failure_reason = 'no_failure'  # no_failure, time_out, insurance_not_found, error_in_captcha, deeper_analysis
+        captcha_err_cnt = 0
+        captcha_no_slot_cnt = 0
+        if i == 0:
+            options = Options()
+            options.add_argument('--headless')
+            options.add_argument('--disable-gpu')
+            options.add_argument('--incognito')
+            driver = webdriver.Chrome("chromedriver.exe", options=options)
+            driver.implicitly_wait(2)
+            url = "https://eservices.cchi.gov.sa/pages/clientsystem/checkinsurance.aspx?lang=en"
+            driver.set_window_size(1100, 800)
+
+        while (failure_reason == 'no_failure' or
+               ((failure_reason == 'time_out' or failure_reason == 'error_in_captcha') and (
+                       captcha_err_cnt < captcha_err_cnt_thres))):
+            # Get the insurance ID.
+            #insurance_ID = full_df.iloc[l_idx[i], id_col].astype(str)
+            insurance_ID = str(full_df.iloc[l_idx[i], id_col])
+            # Remove decimal places.
+            insurance_ID = os.path.splitext(insurance_ID)[0]
+            print('Processing Insurance ID: ' + str(insurance_ID))
+
+            # Check whether the ID is valid or not.
+            if not is_valid_id(str(insurance_ID)):
+                full_df['Invalid_Insurance_Number'][l_idx[i]] = 'Incorrect ID Entry'
+                full_df['Pass'][l_idx[i]] = 1
+                print("ID: " + str(insurance_ID) + " is not valid.")
+                break
+
+            # Mark duplicate data and skip its processing
+            # if df_duplicate_check[l_idx[i]]:
+            #    full_df['Invalid Insurance Number'][l_idx[i]] = 'Duplicate'
+            #    full_df.iloc[l_idx[i], 0] = 1
+            #    print("ID: "+str(insurance_ID)+" is a duplicate.")
+            #    break
+
+            failure_reason = 'no_failure'
+
+            screenshot = specific_string(8)
+
+            # Open URL
+            driver.get(url)
+            html= driver.page_source
+            while "This question is for testing" in html:
+                driver.save_screenshot("temp/" + screenshot + '.jpeg')
+                CaptchaCode,Error= captcha_anti_captcha( screenshot )
+                if Error !="" or Error !=" ":
+                    Captchafield = driver.find_element(By.ID, "ans")
+                    Captchafield.send_keys(str(CaptchaCode))
+                    driver.find_element(By.ID, "jar").click()
+                    driver.save_screenshot("temp/" + "result" + '.jpeg')
+                    print("Done")
+                else: 
+                    print("Error in anticaptcha")
+            # Take a screenshot and save it in order to save the captcha
+            driver.save_screenshot("temp/" + screenshot + '.png')
+            image = cv2.imread("temp/" + screenshot + '.png')
+            # Crop the captcha out of the image.
+            crop_img = image[int(config_data[0][3].text):int(config_data[0][4].text),
+                       int(config_data[0][5].text):int(config_data[0][6].text)]
+            # Save the cropped captcha
+            cv2.imwrite("temp/" + screenshot + '.jpeg', crop_img)
+            # send Captcha on API to get it solved
+            captcha_text, error_code = captcha_ai(screenshot)
+            #captcha_text, error_code = captcha_anti_captcha(screenshot)
+            # print(captcha_text + ' maps to ' + screenshot)
+            if captcha_text != 0:
+                # Save the captcha for labeling
+                if captcha_generation:
+                    if not os.path.exists("Dataset"):
+                        os.mkdir("Dataset")
+                    cv2.imwrite("Dataset/" + captcha_text + '_' + str(random.randint(0, 10000000000)) + '.jpeg',
+                                crop_img)
+                # Sets the text fields with Insurance number and Captcha then click ok
+                id_number = driver.find_element("xpath",
+                                                '//*[@id="ContentPlaceHolderMain_CheckInsuranceUC_txtIdentity"]')
+                id_number.send_keys(str(insurance_ID))
+                driver.find_element("xpath",
+                                    '//*[@id="ContentPlaceHolderMain_CheckInsuranceUC_captcha_txtCaptcha"]').send_keys(
+                    captcha_text)
+                # time.sleep(2)  # Why is that? check with Khaled
+                driver.find_element("xpath", '//*[@id="ContentPlaceHolderMain_CheckInsuranceUC_Button"]').click()
+            else:
+                print("task finished with error " + error_code)
+                failure_reason = 'time_out'
+
+            os.remove("temp/" + screenshot + '.png')
+            os.remove("temp/" + screenshot + '.jpeg')
+
+            if failure_reason == 'no_failure':
+                try:
+                    # Reads all data from table
+                    InsuranceCompany = driver.find_element("xpath", '//*[@id="example"]/tbody/tr[1]/td[2]').text
+                    full_df['Insurance_Company'][l_idx[i]] = InsuranceCompany
+                    # print(InsuranceCompany)
+                    MedicalNetwork = driver.find_element("xpath", '//*[@id="example"]/tbody/tr[2]/td[2]').text
+                    full_df['Medical_network'][l_idx[i]] = MedicalNetwork
+                    # print(MedicalNetwork)
+                    IdentityNumber = driver.find_element("xpath", '//*[@id="example"]/tbody/tr[3]/td[2]').text
+                    full_df['Identity_Number'][l_idx[i]] = IdentityNumber
+                    # print(IdentityNumber)
+                    PolicyNumber = driver.find_element("xpath", '//*[@id="example"]/tbody/tr[3]/td[4]').text
+                    full_df['Policy_Number'][l_idx[i]] = PolicyNumber
+                    # print(PolicyNumber)
+                    Class = driver.find_element("xpath", '//*[@id="example"]/tbody/tr[4]/td[2]').text
+                    full_df['Class'][l_idx[i]] = Class
+                    # print(Class)
+                    Gender = driver.find_element("xpath", '//*[@id="example"]/tbody/tr[4]/td[4]').text
+                    full_df['Gender'][l_idx[i]] = Gender
+                    # print(Gender)
+                    Deductiblerate = driver.find_element("xpath", '//*[@id="example"]/tbody/tr[5]/td[2]').text
+                    full_df['Deductiblerate'][l_idx[i]] = Deductiblerate
+                    # print(Deductiblerate)
+                    MaxLimit = driver.find_element("xpath", '//*[@id="example"]/tbody/tr[5]/td[4]').text
+                    full_df['MaxLimit'][l_idx[i]] = MaxLimit
+                    # print(MaxLimit)
+                    UploadDate = driver.find_element("xpath", '//*[@id="example"]/tbody/tr[6]/td[2]').text
+                    full_df['Upload_Date'][l_idx[i]] = UploadDate
+                    # print(UploadDate)
+                    InsuranceExpiry = driver.find_element("xpath", '//*[@id="example"]/tbody/tr[6]/td[4]').text
+                    full_df['Insurance_Expire_Date'][l_idx[i]] = InsuranceExpiry
+                    # print(InsuranceExpiry)
+                    BeneficiaryType = driver.find_element("xpath", '//*[@id="example"]/tbody/tr[7]/td[2]').text
+                    full_df['Beneficiary_Type'][l_idx[i]] = BeneficiaryType
+                    # print(BeneficiaryType)
+                    BenNumber = driver.find_element("xpath", '//*[@id="example"]/tbody/tr[7]/td[4]').text
+                    full_df['Beneficiary_Number'][l_idx[i]] = BenNumber
+                    # print(BenNumber)
+                    full_df['Invalid_Insurance_Number'][l_idx[i]] = 'Valid'
+                    full_df['Pass'][l_idx[i]] = 1
+                    # driver.close()
+                    failure_reason = 'no_failure'
+                    break
+                except NoSuchElementException:
+                    failure_reason = 'deeper_analysis'
+
+            if failure_reason == 'deeper_analysis':
+                try:
+                    # Checks if ID number is invalid
+                    driver.find_element("xpath",
+                                        '//*[@id="ContentPlaceHolderMain_CheckInsuranceUC_ucMessage_pnlError"]/div/span').text
+                    failure_reason = "insurance_not_found"
+                    full_df['Invalid_Insurance_Number'][l_idx[i]] = failure_reason
+                    full_df['Pass'][l_idx[i]] = 1
+                except NoSuchElementException:
+                    pass
+                # checks if captcha is wrong
+                if failure_reason != 'insurance_not_found':
+                    try:
+                        driver.find_element("xpath",
+                                            '//*[@id="ContentPlaceHolderMain_CheckInsuranceUC_captcha_cvCaptcha"]').text
+                        # solver.report_incorrect_image_captcha()
+                        failure_reason = "error_in_captcha"
+                    except NoSuchElementException:
+                        pass
+
+            if failure_reason == 'error_in_captcha':
+                captcha_err_cnt = captcha_err_cnt + 1
+                print('Wrong Captcha for ' + str(insurance_ID))
+
+        if captcha_no_slot_cnt >= 5:
+            print("Timed out. Possible Reason: No available captcha workers. Try again later.")
+            os.kill(os.getpid(), signal.SIGTERM)
+
+        if captcha_err_cnt >= captcha_err_cnt_thres:
+            # SendMail("error encountered in Anti-captcha for insurance id: ", insurance_ID)
+            print("Captcha entered "+str(captcha_err_cnt_thres)+" times wrong. Script is exiting")
+            os.kill(os.getpid(), signal.SIGTERM)
+            break
+
+    driver.quit()
+    return failure_reason
+
+
+def batch(iterable, n=1):
+    l_list = len(iterable)
+    for ndx in range(0, l_list, n):
+        yield iterable[ndx:min(ndx + n, l_list)]
+
+
+# Start timer for checking the execution time
+start_time = time.time()
+
+# Check whether an output file is already available or not. If it is available then load it directly otherwise execute
+# the prepare_data function to parse the input excel sheet and provide a new output file.
+# Note that the output script should not be altered once generated!
+if os.path.isfile(output_excel):
+    # Read from excel via pandas dataframe.
+    full_df = pd.read_csv(output_excel)
+else:
+    # Prepare data from scratch and output a csv file that contains cleaned up data.
+    full_df = prepare_data(input_excel, input_sheet_name, output_excel, output_sheet_name)
+
+# Get duplicated indices
+# df_duplicate_check = full_df.iloc[:, 1].duplicated()
+
+# Process the pass column to check for the data that are still not processed.
+idx_unprocessed_data = full_df.index[(full_df['Pass'] == 0)].tolist()
+# Stop execution if all the entries are already processed.
+if len(idx_unprocessed_data) == 0:
+    sys.exit('Script has exited as all the entries has been already processed or the output csv is corrupted.')
+
+
+# Create a temp folder to save generated data.
+if not os.path.exists("temp"):
+    os.mkdir("temp")
+
+processing_tout = 5
+processing_tout_cnt = 0
+while len(idx_unprocessed_data) !=0:
+
+    # Get the total number of insurance numbers that are not processed.
+    n_insurance_ids = len(idx_unprocessed_data)
+
+    # Set the batch size per thread.
+    if n_insurance_ids <= max_n_threads:
+        batch_size = 1
+
+    # Batched data
+    batched_idx = batch(idx_unprocessed_data, batch_size)
+    # Batched data as a list
+    batched_idx_list = list(batched_idx)
+    # Number of batches
+    n_batches = len(batched_idx_list)
+    # Set the number of threads
+    n_threads = np.minimum(max_n_threads, n_batches)
+
+    i = 0
+
+    while len(batched_idx_list) != 0:
+        threads = []
+        # Assign threads to batches
+        print('Running batch number ' + str(n_batches - len(batched_idx_list) + 1) + ' out of ' + str(n_batches))
+        for i in range(np.minimum(n_threads, len(batched_idx_list))):
+            thread_name = 'Thread' + str(i) + '_batch_' + str(n_batches - len(batched_idx_list) + 1)
+            threads.append(
+                threading.Thread(target=process_batch, daemon=True, name=thread_name, args=(batched_idx_list.pop(0),)))
+        # Start threads
+        for x in threads:
+            x.start()
+        # Wait till all threads are done
+        for x in threads:
+            x.join()
+        # Save data snapshot
+        print('Saving data to csv')
+        full_df.to_csv(output_excel, index=False, encoding='utf-8-sig')
+        print('Data saving has been completed.')
+    # Check for unprocessed data.
+    idx_unprocessed_data = full_df.index[(full_df['Pass'] == 0)].tolist()
+    # Increase processing counter by 1
+    processing_tout_cnt = processing_tout_cnt + 1
+    # Print the reprocessing data
+    if(len(idx_unprocessed_data) !=0):
+        print("Reprocessing unprocessed data " + str(processing_tout_cnt+1) + " out of "+str(processing_tout))
+    # Exit script if we tried to repeat the unprocessed data 5 times to avoid blockage.
+    if(processing_tout_cnt>=processing_tout):
+        print("There is a problem with the reprocessing of the unprocessed data. Please save python log. "
+              "The script is existing")
+        break
+
+
+
+if os.path.exists("temp"):
+    shutil.rmtree('temp', ignore_errors=True)
+time_consumed = time.time() - start_time
+print("--- %s seconds ---" % (time.time() - start_time))
+print("Finished.")
+
