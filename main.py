@@ -13,13 +13,13 @@ def trigger_scripts():
     if os.path.exists('output.csv'):
         print("output.csv exists, starting from CHI_Automation_v3_FF.py")
         # Run the second and third scripts in order
-        subprocess.run(['python', 'CHI_Automation_v3_FF.py'])
+        subprocess.run(['python', 'CHI_Automation_v3_FF_Captcha.py'])
         subprocess.run(['python', 'insertDatabase.py'])
     else:
         print("output.csv not found, starting from validatedatabse.py")
         # Run all three scripts in order
         subprocess.run(['python', 'validateDatabase.py'])
-        subprocess.run(['python', 'CHI_Automation_v3_FF - Captcha.py'])
+        subprocess.run(['python', 'CHI_Automation_v3_FF_Captcha.py'])
         subprocess.run(['python', 'insertDatabase.py'])
     
 # Function to create the dropdown menu using tkinter
