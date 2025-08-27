@@ -4,10 +4,10 @@
 		<input_excel>Sheet1.xlsx</input_excel>
 		<input_sheet_name>Sheet1</input_sheet_name>
 		<AntiCaptchaKey>5a65f5b638c3273fa6e0099574796e56</AntiCaptchaKey>
-		<imagey>455</imagey>
-		<imageyy>540</imageyy>
-		<imagex>761</imagex>
-		<imagexx>922</imagexx>
+		<imagey>336</imagey>
+		<imageyy>395</imageyy>
+		<imagex>762</imagex>
+		<imagexx>918</imagexx>
 		<row>1</row>
 		<email>kshehaly@gmail.com</email>
 		<password />
@@ -19,7 +19,7 @@
 		<output_sheet_name>output</output_sheet_name>
 		<min_n_threads>10</min_n_threads>
 		<batch_size>20</batch_size>
-		<id_col>B</id_col>
+		<id_col>J</id_col>
 		<input_column_name>SSN</input_column_name>
 		<project>Khobar Project</project>
 

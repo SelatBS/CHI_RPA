@@ -170,7 +170,7 @@ def process_batch(l_idx):
         captcha_no_slot_cnt = 0
         if i == 0:
             options = Options()
-            options.add_argument('--headless')
+            #options.add_argument('--headless')
             options.add_argument('--disable-gpu')
             options.add_argument('--incognito')
             # Create a Service object with the path to geckodriver
@@ -232,10 +232,12 @@ def process_batch(l_idx):
                     print("Error in anticaptcha")
             # Take a screenshot and save it in order to save the captcha
             try:
-                    driver.find_element("xpath", '/html/body/form/div[3]/section[3]/div/div[2]/div[1]/div[1]/div/a').click()
+                    driver.find_element("xpath", '/html/body/form/div[6]/div/div/div[2]/div/a[1]').click()
+                    driver.find_element("xpath", '/html/body/form/div[6]/div/div/div[1]/span').click()
             except:
                     pass
             driver.execute_script("window.scrollTo(0, 200);")
+            time.sleep(1)
             driver.save_screenshot("temp/" + screenshot + '.png')
             image = cv2.imread("temp/" + screenshot + '.png')
             # Crop the captcha out of the image.
@@ -269,6 +271,12 @@ def process_batch(l_idx):
                 driver.find_element("xpath", '//*[@id="consent"]').click()
                 # time.sleep(2)  # Why is that? check with Khaled
                 driver.find_element("xpath", '//*[@id="ctl00_ctl46_g_e090014a_b9ed_40da_a598_cc38e3a6856d_ctl00_Button"]').click()
+                # handling cookies popup !
+                try:
+                    driver.find_element("xpath", '/html/body/form/div[6]/div/div/div[2]/div/a[1]').click()
+                    driver.find_element("xpath", '/html/body/form/div[6]/div/div/div[1]/span').click()
+                except:
+                        pass
             
             else:
                 print("task finished with error " + error_code)
@@ -279,52 +287,52 @@ def process_batch(l_idx):
             
             if failure_reason == 'no_failure':
                 try:
-                    # Reads all data from table
-                    InsuranceCompany = driver.find_element("xpath", '/html/body/form/div[3]/div[2]/section/div[2]/div/div/div[1]/div[1]/div[1]/div/div[1]/div[2]/div[4]/table/tbody/tr[7]/td[2]').text
+                    # Reads all data from table 
+                    InsuranceCompany = driver.find_element("xpath", '/html/body/form/div[4]/div[2]/section/div[2]/div/div/div[1]/div[1]/div[1]/div/div[1]/div/div[4]/table/tbody/tr[7]/td[2]').text
                     #full_df['Insurance_Company'][l_idx[i]] = InsuranceCompany
                     full_df.loc[l_idx[i] , 'Insurance_Company'] = InsuranceCompany
                     # print(InsuranceCompany)
-                    MedicalNetwork = driver.find_element("xpath", '/html/body/form/div[3]/div[2]/section/div[2]/div/div/div[1]/div[1]/div[1]/div/div[1]/div[2]/div[4]/table/tbody/tr[8]/td[2]').text
+                    MedicalNetwork = driver.find_element("xpath", '/html/body/form/div[4]/div[2]/section/div[2]/div/div/div[1]/div[1]/div[1]/div/div[1]/div/div[4]/table/tbody/tr[8]/td[2]').text
                     #full_df['Medical_network'][l_idx[i]] = MedicalNetwork
                     full_df.loc[l_idx[i] , 'Medical_network'] = MedicalNetwork
                     # print(MedicalNetwork)
-                    IdentityNumber = driver.find_element("xpath", '/html/body/form/div[3]/div[2]/section/div[2]/div/div/div[1]/div[1]/div[1]/div/div[1]/div[2]/div[4]/table/tbody/tr[2]/td[2]').text
+                    IdentityNumber = driver.find_element("xpath", '/html/body/form/div[4]/div[2]/section/div[2]/div/div/div[1]/div[1]/div[1]/div/div[1]/div/div[4]/table/tbody/tr[2]/td[2]').text
                     #full_df['Identity_Number'][l_idx[i]] = IdentityNumber
                     full_df.loc[l_idx[i] , 'Identity_Number'] = IdentityNumber
                     # print(IdentityNumber)
-                    PolicyNumber = driver.find_element("xpath", '/html/body/form/div[3]/div[2]/section/div[2]/div/div/div[1]/div[1]/div[1]/div/div[1]/div[2]/div[4]/table/tbody/tr[9]/td[2]').text
+                    PolicyNumber = driver.find_element("xpath", '/html/body/form/div[4]/div[2]/section/div[2]/div/div/div[1]/div[1]/div[1]/div/div[1]/div/div[4]/table/tbody/tr[9]/td[2]').text
                     #full_df['Policy_Number'][l_idx[i]] = PolicyNumber
                     full_df.loc[l_idx[i] , 'Policy_Number'] = PolicyNumber
                     # print(PolicyNumber)
-                    Class = driver.find_element("xpath", '/html/body/form/div[3]/div[2]/section/div[2]/div/div/div[1]/div[1]/div[1]/div/div[1]/div[2]/div[4]/table/tbody/tr[10]/td[2]').text
+                    Class = driver.find_element("xpath", '/html/body/form/div[4]/div[2]/section/div[2]/div/div/div[1]/div[1]/div[1]/div/div[1]/div/div[4]/table/tbody/tr[10]/td[2]').text
                     #full_df['Class'][l_idx[i]] = Class
                     full_df.loc[l_idx[i] , 'Class'] = Class
                     # print(Class)
-                    Gender = driver.find_element("xpath", '/html/body/form/div[3]/div[2]/section/div[2]/div/div/div[1]/div[1]/div[1]/div/div[1]/div[2]/div[4]/table/tbody/tr[3]/td[2]').text
+                    Gender = driver.find_element("xpath", '/html/body/form/div[4]/div[2]/section/div[2]/div/div/div[1]/div[1]/div[1]/div/div[1]/div/div[4]/table/tbody/tr[3]/td[2]').text
                     #full_df['Gender'][l_idx[i]] = Gender
                     full_df.loc[l_idx[i] , 'Gender'] = Gender
                     # print(Gender)
-                    Deductiblerate = driver.find_element("xpath", '/html/body/form/div[3]/div[2]/section/div[2]/div/div/div[1]/div[1]/div[1]/div/div[1]/div[2]/div[4]/table/tbody/tr[11]/td[2]').text
+                    Deductiblerate = driver.find_element("xpath", '/html/body/form/div[4]/div[2]/section/div[2]/div/div/div[1]/div[1]/div[1]/div/div[1]/div/div[4]/table/tbody/tr[11]/td[2]').text
                     #full_df['Deductiblerate'][l_idx[i]] = Deductiblerate
                     full_df.loc[l_idx[i] , 'Deductiblerate'] = Deductiblerate
                     # print(Deductiblerate)
-                    MaxLimit = driver.find_element("xpath", '/html/body/form/div[3]/div[2]/section/div[2]/div/div/div[1]/div[1]/div[1]/div/div[1]/div[2]/div[4]/table/tbody/tr[12]/td[2]').text
+                    MaxLimit = driver.find_element("xpath", '/html/body/form/div[4]/div[2]/section/div[2]/div/div/div[1]/div[1]/div[1]/div/div[1]/div/div[4]/table/tbody/tr[12]/td[2]').text
                     #full_df['MaxLimit'][l_idx[i]] = MaxLimit
                     full_df.loc[l_idx[i] , 'MaxLimit'] = MaxLimit
                     # print(MaxLimit)
-                    UploadDate = driver.find_element("xpath", '/html/body/form/div[3]/div[2]/section/div[2]/div/div/div[1]/div[1]/div[1]/div/div[1]/div[2]/div[4]/table/tbody/tr[13]/td[2]').text
+                    UploadDate = driver.find_element("xpath", '/html/body/form/div[4]/div[2]/section/div[2]/div/div/div[1]/div[1]/div[1]/div/div[1]/div/div[4]/table/tbody/tr[13]/td[2]').text
                     #full_df['Upload_Date'][l_idx[i]] = UploadDate
                     full_df.loc[l_idx[i] , 'Upload_Date'] = UploadDate
                     # print(UploadDate)
-                    InsuranceExpiry = driver.find_element("xpath", '/html/body/form/div[3]/div[2]/section/div[2]/div/div/div[1]/div[1]/div[1]/div/div[1]/div[2]/div[4]/table/tbody/tr[14]/td[2]').text
+                    InsuranceExpiry = driver.find_element("xpath", '/html/body/form/div[4]/div[2]/section/div[2]/div/div/div[1]/div[1]/div[1]/div/div[1]/div/div[4]/table/tbody/tr[14]/td[2]').text
                     #full_df['Insurance_Expire_Date'][l_idx[i]] = InsuranceExpiry
                     full_df.loc[l_idx[i] , 'Insurance_Expire_Date'] = InsuranceExpiry
                     # print(InsuranceExpiry)
-                    BeneficiaryType = driver.find_element("xpath", '/html/body/form/div[3]/div[2]/section/div[2]/div/div/div[1]/div[1]/div[1]/div/div[1]/div[2]/div[4]/table/tbody/tr[4]/td[2]').text
+                    BeneficiaryType = driver.find_element("xpath", '/html/body/form/div[4]/div[2]/section/div[2]/div/div/div[1]/div[1]/div[1]/div/div[1]/div/div[4]/table/tbody/tr[4]/td[2]').text
                     #full_df['Beneficiary_Type'][l_idx[i]] = BeneficiaryType
                     full_df.loc[l_idx[i] , 'Beneficiary_Type'] = BeneficiaryType
                     # print(BeneficiaryType)
-                    BenNumber = driver.find_element("xpath", '/html/body/form/div[3]/div[2]/section/div[2]/div/div/div[1]/div[1]/div[1]/div/div[1]/div[2]/div[4]/table/tbody/tr[5]/td[2]').text
+                    BenNumber = driver.find_element("xpath", '/html/body/form/div[4]/div[2]/section/div[2]/div/div/div[1]/div[1]/div[1]/div/div[1]/div/div[4]/table/tbody/tr[5]/td[2]').text
                     #full_df['Beneficiary_Number'][l_idx[i]] = BenNumber
                     full_df.loc[l_idx[i] , 'Beneficiary_Number'] = BenNumber
                     # print(BenNumber)
