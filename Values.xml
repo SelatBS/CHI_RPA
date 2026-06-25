@@ -17,11 +17,11 @@
 		<port>465</port>
 		<output_excel>output.csv</output_excel>
 		<output_sheet_name>output</output_sheet_name>
-		<min_n_threads>10</min_n_threads>
-		<batch_size>20</batch_size>
-		<id_col>J</id_col>
+		<min_n_threads>15</min_n_threads>
+		<batch_size>1</batch_size>
+		<id_col>C</id_col>	
 		<input_column_name>SSN</input_column_name>
-		<project>Khobar Project</project>
+		<project>Armed Forces Hospitals in Taif Region-Inpatient</project>
 
 	</values>
 </variables>

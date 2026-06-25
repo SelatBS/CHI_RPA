@@ -15,6 +15,7 @@ import pandas as pd
 import threading
 import shutil
 import signal
+import base64
 from helperFiles.helpers import id_alphabet_to_num
 import easyocr
 from selenium.webdriver.common.by import By
@@ -170,7 +171,7 @@ def process_batch(l_idx):
         captcha_no_slot_cnt = 0
         if i == 0:
             options = Options()
-            #options.add_argument('--headless')
+            options.add_argument('--headless')
             options.add_argument('--disable-gpu')
             options.add_argument('--incognito')
             # Create a Service object with the path to geckodriver
@@ -238,6 +239,23 @@ def process_batch(l_idx):
                     pass
             driver.execute_script("window.scrollTo(0, 200);")
             time.sleep(1)
+            try:
+                    img_element = driver.find_element(By.ID, "ctl00_ctl46_g_e090014a_b9ed_40da_a598_cc38e3a6856d_ctl00_myImageControl")
+            except NoSuchElementException:
+                    print("The selector for Captcha image has been changed !")
+                                        # Get base64 data
+            img_src = img_element.get_attribute("src")
+
+            # Check that it's a base64 image
+            if img_src.startswith("data:image"):
+                # Extract base64 part
+                base64_data = img_src.split(",")[1]
+
+                # Decode and save the image
+                image_data = base64.b64decode(base64_data)
+                with open("temp/" + screenshot + '.jpeg', "wb") as f:
+                    f.write(image_data)
+            '''
             driver.save_screenshot("temp/" + screenshot + '.png')
             image = cv2.imread("temp/" + screenshot + '.png')
             # Crop the captcha out of the image.
@@ -246,6 +264,7 @@ def process_batch(l_idx):
             # Save the cropped captcha
             cv2.imwrite("temp/" + screenshot + '.jpeg', crop_img)
             # send Captcha on API to get it solved
+            '''
             #captcha_text, error_code = captcha_ai(screenshot)
             captcha_text, error_code = captcha_anti_captcha(screenshot)
             ##print(captcha_text + ' maps to ' + screenshot)
@@ -256,7 +275,7 @@ def process_batch(l_idx):
                         os.mkdir("Dataset")
                     cv2.imwrite("Dataset/" + captcha_text + '_' + str(random.randint(0, 10000000000)) + '.jpeg',
                                 crop_img)
-          
+            
                     # Sets the text fields with Insurance number and Captcha then click ok
                 id_number = driver.find_element("xpath",'//*[@id="ctl00_ctl46_g_e090014a_b9ed_40da_a598_cc38e3a6856d_ctl00_txtIdentity"]')
                 id_number.send_keys(str(insurance_ID))
@@ -282,7 +301,7 @@ def process_batch(l_idx):
                 print("task finished with error " + error_code)
                 failure_reason = 'time_out'
 
-            os.remove("temp/" + screenshot + '.png')
+            #os.remove("temp/" + screenshot + '.png')
             os.remove("temp/" + screenshot + '.jpeg')
             
             if failure_reason == 'no_failure':

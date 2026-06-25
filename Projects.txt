@@ -21,3 +21,19 @@ King Abdulaziz University Hospital Inpatient
 Prince Mishari Hospital - Al Baha
 King Fahad Hospital - Al baha
 Expiered
+Bulk
+KSU-Day Case Visit
+KSU-IN
+KSU-ER
+KSU-OUT
+KKUH
+King Faisal Hospital-Khamis Mushayt Inpatient
+King Faisal Hospital-Khamis Mushayt Outpatient
+King Fahad Hospital-Khamis Mushayt Inpatient
+King Fahad Hospital-Khamis Mushayt Outpatient 
+Armed Forces Hospitals in Taif Region-Inpatient
+Armed Forces Hospitals in Taif Region-Outpatient
+Armed Forces Hospitals in Taif Region-ER
+Dahran King Fahad Hospital-Inpatient
+Dahran King Fahad Hospital-Outpatient	 
+oxagon and trojina
